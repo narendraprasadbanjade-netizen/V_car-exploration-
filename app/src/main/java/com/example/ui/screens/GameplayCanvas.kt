@@ -52,6 +52,7 @@ fun GameplayCanvas(
         drawWeatherOverlay(snapshot, quality)
         // Day/night atmosphere tint
         drawDayNightTint(snapshot.timeOfDayHours, snapshot.player.isAquatic)
+        drawCinematicFinish()
     }
 }
 
@@ -488,19 +489,86 @@ private fun DrawScope.drawOpenWorldThirdPerson(
                 BuildingKind.SOLAR_ARRAY -> Color(0xFF102A43)
                 BuildingKind.RUIN_ARCH -> Color(0xFF9E876B)
             }
+            val left = b.x - b.width * 0.5f
+            val top = b.y - b.height * 0.5f
+            val right = b.x + b.width * 0.5f
+            val bottom = b.y + b.height * 0.5f
+            val depth = (b.floors * 1.8f).coerceIn(8f, 30f)
             if (quality.shadowDetail && b.kind != BuildingKind.SOLAR_ARRAY) {
                 drawRect(
                     Color.Black.copy(alpha = 0.34f),
-                    topLeft = Offset(b.x - b.width * 0.5f + 8f + b.floors * 0.8f, b.y - b.height * 0.5f + 10f + b.floors * 0.8f),
+                    topLeft = Offset(left + depth, top + depth),
                     size = Size(b.width, b.height)
                 )
             }
+            if (b.kind != BuildingKind.SOLAR_ARRAY && b.kind != BuildingKind.RUIN_ARCH) {
+                val side = Path().apply {
+                    moveTo(right, top)
+                    lineTo(right + depth, top + depth * 0.55f)
+                    lineTo(right + depth, bottom + depth * 0.55f)
+                    lineTo(right, bottom)
+                    close()
+                }
+                drawPath(
+                    side,
+                    roofCol.copy(
+                        red = roofCol.red * 0.58f,
+                        green = roofCol.green * 0.58f,
+                        blue = roofCol.blue * 0.58f
+                    )
+                )
+                val front = Path().apply {
+                    moveTo(left, bottom)
+                    lineTo(right, bottom)
+                    lineTo(right + depth, bottom + depth * 0.55f)
+                    lineTo(left + depth, bottom + depth * 0.55f)
+                    close()
+                }
+                drawPath(
+                    front,
+                    roofCol.copy(
+                        red = roofCol.red * 0.72f,
+                        green = roofCol.green * 0.72f,
+                        blue = roofCol.blue * 0.72f
+                    )
+                )
+            }
             drawRoundRect(
-                color = roofCol,
-                topLeft = Offset(b.x - b.width * 0.5f, b.y - b.height * 0.5f),
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        roofCol.copy(
+                            red = (roofCol.red * 1.18f).coerceAtMost(1f),
+                            green = (roofCol.green * 1.18f).coerceAtMost(1f),
+                            blue = (roofCol.blue * 1.18f).coerceAtMost(1f)
+                        ),
+                        roofCol
+                    ),
+                    start = Offset(left, top),
+                    end = Offset(right, bottom)
+                ),
+                topLeft = Offset(left, top),
                 size = Size(b.width, b.height),
                 cornerRadius = CornerRadius(4f, 4f)
             )
+            if (b.kind == BuildingKind.SKYSCRAPER || b.kind == BuildingKind.APARTMENT) {
+                val columns = (b.width / 22f).toInt().coerceIn(2, 7)
+                val rows = b.floors.coerceIn(2, 9)
+                val windowColor = if (isDark) Color(0xFFFFD18A) else Color(0xFFB9D2DD)
+                for (row in 0 until rows) {
+                    for (column in 0 until columns) {
+                        val lit = isDark && (row * 7 + column * 11 + b.x.toInt()).mod(4) != 0
+                        val windowAlpha = if (lit) 0.78f else 0.34f
+                        val wx = left + (column + 0.5f) * b.width / columns
+                        val wy = top + (row + 0.5f) * b.height / rows
+                        drawRoundRect(
+                            color = windowColor.copy(alpha = windowAlpha),
+                            topLeft = Offset(wx - 2.4f, wy - 3.5f),
+                            size = Size(4.8f, 7f),
+                            cornerRadius = CornerRadius(1f)
+                        )
+                    }
+                }
+            }
             val borderCol = when (b.kind) {
                 BuildingKind.BANK -> Color(0xFFFFB347)
                 BuildingKind.SAFEHOUSE -> Color(0xFF4ADE80)
@@ -626,19 +694,88 @@ private fun DrawScope.drawPlayerVehicle(
             )
         }
 
+        val wheelX = spec.length * 0.29f
+        val wheelY = spec.width * 0.43f
+        for (x in listOf(-wheelX, wheelX)) {
+            for (y in listOf(-wheelY, wheelY)) {
+                drawRoundRect(
+                    color = Color(0xFF080D12),
+                    topLeft = Offset(p.x + x - 5f, p.y + y - 3.8f),
+                    size = Size(10f, 7.6f),
+                    cornerRadius = CornerRadius(2.5f)
+                )
+                drawLine(
+                    color = Color(0xFF72808A).copy(alpha = 0.75f),
+                    start = Offset(p.x + x - 2.5f, p.y + y),
+                    end = Offset(p.x + x + 2.5f, p.y + y),
+                    strokeWidth = 1.2f
+                )
+            }
+        }
+
         // Body
+        val bodyColor = Color(colorHex)
         drawRoundRect(
-            color = Color(colorHex),
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    bodyColor.copy(alpha = 0.76f),
+                    bodyColor,
+                    bodyColor.copy(
+                        red = bodyColor.red * 0.72f,
+                        green = bodyColor.green * 0.72f,
+                        blue = bodyColor.blue * 0.72f
+                    )
+                ),
+                start = Offset(p.x, p.y - spec.width * 0.5f),
+                end = Offset(p.x, p.y + spec.width * 0.5f)
+            ),
             topLeft = Offset(p.x - spec.length * 0.5f, p.y - spec.width * 0.5f),
             size = Size(spec.length, spec.width),
             cornerRadius = CornerRadius(6f, 6f)
         )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.42f),
+            topLeft = Offset(p.x - spec.length * 0.38f, p.y - spec.width * 0.38f),
+            size = Size(spec.length * 0.72f, spec.width * 0.08f),
+            cornerRadius = CornerRadius(2f)
+        )
         // Cabin / windshield
         drawRoundRect(
-            color = Color(0xFF0D1720),
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFF6D8795), Color(0xFF0D1720), Color(0xFF1E394A)),
+                start = Offset(p.x - spec.length * 0.2f, p.y - spec.width * 0.36f),
+                end = Offset(p.x + spec.length * 0.2f, p.y + spec.width * 0.36f)
+            ),
             topLeft = Offset(p.x - spec.length * 0.24f, p.y - spec.width * 0.36f),
             size = Size(spec.length * 0.52f, spec.width * 0.72f),
             cornerRadius = CornerRadius(4f, 4f)
+        )
+        drawLine(
+            color = Color(0xFFB9D5E1).copy(alpha = 0.65f),
+            start = Offset(p.x + spec.length * 0.02f, p.y - spec.width * 0.31f),
+            end = Offset(p.x + spec.length * 0.18f, p.y - spec.width * 0.17f),
+            strokeWidth = 2f,
+            cap = StrokeCap.Round
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.42f),
+            topLeft = Offset(p.x - spec.length * 0.5f, p.y - spec.width * 0.5f),
+            size = Size(spec.length, spec.width),
+            cornerRadius = CornerRadius(6f, 6f),
+            style = Stroke(width = 1.2f)
+        )
+        val headlightColor = if (p.headlightsOn || isDark) Color(0xFFFFF1C2) else Color(0xFFB9C7CE)
+        drawRoundRect(
+            headlightColor,
+            Offset(p.x + spec.length * 0.4f, p.y - spec.width * 0.36f),
+            Size(spec.length * 0.09f, spec.width * 0.18f),
+            CornerRadius(2f)
+        )
+        drawRoundRect(
+            headlightColor,
+            Offset(p.x + spec.length * 0.4f, p.y + spec.width * 0.18f),
+            Size(spec.length * 0.09f, spec.width * 0.18f),
+            CornerRadius(2f)
         )
         // Brake lights
         if (p.brakeLightsOn) {
@@ -912,6 +1049,21 @@ private fun DrawScope.drawDayNightTint(hours: Float, isAquatic: Boolean) {
         else -> Color(0xFF050D1A).copy(alpha = 0.42f)                  // Night
     }
     if (tint != Color.Transparent) drawRect(tint)
+}
+
+private fun DrawScope.drawCinematicFinish() {
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color(0xFF071018).copy(alpha = 0.04f),
+                Color(0xFF071018).copy(alpha = 0.28f)
+            ),
+            center = Offset(size.width * 0.5f, size.height * 0.48f),
+            radius = max(size.width, size.height) * 0.82f
+        )
+    )
+    drawRect(Color(0xFFFFC987).copy(alpha = 0.025f))
 }
 
 private fun DrawScope.drawCloudShadows(snap: SimulationSnapshot) {
