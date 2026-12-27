@@ -1,0 +1,6 @@
+{
+  "name": "Wild World",
+  "description": "Open-world driving, living city simulation, and underwater aquatic exploration game with procedural terrain, physics vehicles, dynamic weather, missions, and local SQLite save slots.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

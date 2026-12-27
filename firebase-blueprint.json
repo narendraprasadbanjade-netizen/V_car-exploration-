@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile and progression summary synced to Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this profile." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "credits": { "type": "number", "description": "In-game earned credits." },
+        "selectedVehicleId": { "type": "string", "description": "Active vehicle class ID." },
+        "selectedAquaticId": { "type": "string", "description": "Active aquatic character ID." },
+        "selectedPaintHex": { "type": "number", "description": "ARGB hex color long." },
+        "qualityPresetName": { "type": "string", "description": "LOW, MEDIUM, HIGH, or ULTRA." },
+        "totalOdometerKm": { "type": "number", "description": "Total distance traveled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "credits", "selectedVehicleId", "selectedAquaticId", "selectedPaintHex", "qualityPresetName", "totalOdometerKm", "createdAt", "updatedAt"]
+    },
+    "CloudSaveSlot": {
+      "title": "CloudSaveSlot",
+      "description": "Cloud-synced game save slot snapshot verified with SHA-256 checksum.",
+      "type": "object",
+      "properties": {
+        "slotName": { "type": "string" },
+        "gameModeId": { "type": "string" },
+        "activeVehicleId": { "type": "string" },
+        "activeAquaticId": { "type": "string" },
+        "playerX": { "type": "number" },
+        "playerY": { "type": "number" },
+        "fuel": { "type": "number" },
+        "health": { "type": "number" },
+        "odometerKm": { "type": "number" },
+        "credits": { "type": "number" },
+        "timeOfDayHours": { "type": "number" },
+        "weatherName": { "type": "string" },
+        "aquaticActive": { "type": "boolean" },
+        "worldSeed": { "type": "number" },
+        "sha256Checksum": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated via FieldValue.serverTimestamp()." }
+      },
+      "required": ["slotName", "gameModeId", "activeVehicleId", "activeAquaticId", "playerX", "playerY", "fuel", "health", "odometerKm", "credits", "timeOfDayHours", "weatherName", "aquaticActive", "worldSeed", "sha256Checksum", "createdAt", "updatedAt"]
+    },
+    "CloudMissionProgress": {
+      "title": "CloudMissionProgress",
+      "description": "Per-mission completion status and best clear time.",
+      "type": "object",
+      "properties": {
+        "completed": { "type": "boolean" },
+        "bestTimeSec": { "type": "number" },
+        "attempts": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["completed", "attempts", "createdAt", "updatedAt"]
+    },
+    "CloudVehicleRecord": {
+      "title": "CloudVehicleRecord",
+      "description": "Per-vehicle ownership, paint, fuel, health, and maintenance status.",
+      "type": "object",
+      "properties": {
+        "unlocked": { "type": "boolean" },
+        "paintColorHex": { "type": "number" },
+        "fuel": { "type": "number" },
+        "health": { "type": "number" },
+        "odometerKm": { "type": "number" },
+        "maintenanceScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["unlocked", "paintColorHex", "fuel", "health", "odometerKm", "maintenanceScore", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile scoped exclusively to its owner."
+    },
+    "/users/{userId}/saveSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/CloudSaveSlot" },
+      "description": "Cloud-backed save slots owned by the user."
+    },
+    "/users/{userId}/missions/{missionId}": {
+      "schema": { "$ref": "#/entities/CloudMissionProgress" },
+      "description": "Mission completion records owned by the user."
+    },
+    "/users/{userId}/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/CloudVehicleRecord" },
+      "description": "Vehicle ownership and condition records owned by the user."
+    }
+  }
+}

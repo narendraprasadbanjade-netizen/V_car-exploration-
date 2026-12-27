@@ -1,0 +1,180 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isMainOwner() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'narendraprasadbanjade@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isMainOwner() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidQualityPreset(val) {
+      return val in ['LOW', 'MEDIUM', 'HIGH', 'ULTRA'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.credits is number && data.credits >= 0 && data.credits <= 10000000 &&
+        data.selectedVehicleId is string && data.selectedVehicleId.size() >= 1 && data.selectedVehicleId.size() <= 64 &&
+        data.selectedAquaticId is string && data.selectedAquaticId.size() >= 1 && data.selectedAquaticId.size() <= 64 &&
+        data.selectedPaintHex is number &&
+        isValidQualityPreset(data.qualityPresetName) &&
+        data.totalOdometerKm is number && data.totalOdometerKm >= 0 && data.totalOdometerKm <= 10000000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudSaveSlot(data) {
+      return data.slotName is string && data.slotName.size() >= 1 && data.slotName.size() <= 80 &&
+        data.gameModeId is string && data.gameModeId.size() >= 1 && data.gameModeId.size() <= 40 &&
+        data.activeVehicleId is string && data.activeVehicleId.size() >= 1 && data.activeVehicleId.size() <= 64 &&
+        data.activeAquaticId is string && data.activeAquaticId.size() >= 1 && data.activeAquaticId.size() <= 64 &&
+        data.playerX is number && data.playerX >= -5000 && data.playerX <= 5000 &&
+        data.playerY is number && data.playerY >= -5000 && data.playerY <= 5000 &&
+        data.fuel is number && data.fuel >= 0 && data.fuel <= 500 &&
+        data.health is number && data.health >= 0 && data.health <= 100 &&
+        data.odometerKm is number && data.odometerKm >= 0 && data.odometerKm <= 10000000 &&
+        data.credits is number && data.credits >= 0 && data.credits <= 10000000 &&
+        data.timeOfDayHours is number && data.timeOfDayHours >= 0 && data.timeOfDayHours <= 24 &&
+        data.weatherName is string && data.weatherName.size() >= 1 && data.weatherName.size() <= 32 &&
+        data.aquaticActive is bool &&
+        data.worldSeed is number &&
+        data.sha256Checksum is string && data.sha256Checksum.size() >= 1 && data.sha256Checksum.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudMissionProgress(data) {
+      return data.completed is bool &&
+        (!('bestTimeSec' in data) || (data.bestTimeSec is number && data.bestTimeSec >= 0 && data.bestTimeSec <= 36000)) &&
+        data.attempts is number && data.attempts >= 0 && data.attempts <= 100000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudVehicleRecord(data) {
+      return data.unlocked is bool &&
+        data.paintColorHex is number &&
+        data.fuel is number && data.fuel >= 0 && data.fuel <= 500 &&
+        data.health is number && data.health >= 0 && data.health <= 100 &&
+        data.odometerKm is number && data.odometerKm >= 0 && data.odometerKm <= 10000000 &&
+        data.maintenanceScore is number && data.maintenanceScore >= 0 && data.maintenanceScore <= 100 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Player Profile
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'credits', 'selectedVehicleId', 'selectedAquaticId', 'selectedPaintHex', 'qualityPresetName', 'totalOdometerKm', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'credits', 'selectedVehicleId', 'selectedAquaticId', 'selectedPaintHex', 'qualityPresetName', 'totalOdometerKm', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'credits', 'selectedVehicleId', 'selectedAquaticId', 'selectedPaintHex', 'qualityPresetName', 'totalOdometerKm', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Cloud Save Slots
+      match /saveSlots/{slotId} {
+        allow get: if isOwner(userId) && isValidId(slotId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(slotId) &&
+          incoming().keys().hasAll(['slotName', 'gameModeId', 'activeVehicleId', 'activeAquaticId', 'playerX', 'playerY', 'fuel', 'health', 'odometerKm', 'credits', 'timeOfDayHours', 'weatherName', 'aquaticActive', 'worldSeed', 'sha256Checksum', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['slotName', 'gameModeId', 'activeVehicleId', 'activeAquaticId', 'playerX', 'playerY', 'fuel', 'health', 'odometerKm', 'credits', 'timeOfDayHours', 'weatherName', 'aquaticActive', 'worldSeed', 'sha256Checksum', 'createdAt', 'updatedAt']) &&
+          isValidCloudSaveSlot(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(slotId) &&
+          isValidCloudSaveSlot(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['slotName', 'gameModeId', 'activeVehicleId', 'activeAquaticId', 'playerX', 'playerY', 'fuel', 'health', 'odometerKm', 'credits', 'timeOfDayHours', 'weatherName', 'aquaticActive', 'worldSeed', 'sha256Checksum', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(slotId);
+      }
+
+      // Mission Progress
+      match /missions/{missionId} {
+        allow get: if isOwner(userId) && isValidId(missionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(missionId) &&
+          incoming().keys().hasAll(['completed', 'attempts', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['completed', 'bestTimeSec', 'attempts', 'createdAt', 'updatedAt']) &&
+          isValidCloudMissionProgress(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(missionId) &&
+          isValidCloudMissionProgress(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'bestTimeSec', 'attempts', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(missionId);
+      }
+
+      // Vehicle Ownership & Condition
+      match /vehicles/{vehicleId} {
+        allow get: if isOwner(userId) && isValidId(vehicleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(vehicleId) &&
+          incoming().keys().hasAll(['unlocked', 'paintColorHex', 'fuel', 'health', 'odometerKm', 'maintenanceScore', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['unlocked', 'paintColorHex', 'fuel', 'health', 'odometerKm', 'maintenanceScore', 'createdAt', 'updatedAt']) &&
+          isValidCloudVehicleRecord(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(vehicleId) &&
+          isValidCloudVehicleRecord(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['unlocked', 'paintColorHex', 'fuel', 'health', 'odometerKm', 'maintenanceScore', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(vehicleId);
+      }
+    }
+  }
+}
