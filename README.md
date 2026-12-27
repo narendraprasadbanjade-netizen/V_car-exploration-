@@ -47,6 +47,7 @@
 ## Key Features
 
 - **One Infinite Seamless World (Zero Boundaries):** Drive, walk, or swim endlessly past the core hub (`Downtown Metro`, `Mesa Desert`, `Airfield`, `Mount Apex`, `Valley Farms`, `Westport Beach`, `Emerald Lake`, and `Coral Reefs`). A deterministic 720-unit chunk streamer keeps highways, traffic signals, biomes, and named sectors flowing seamlessly forever.
+- **Enhanced Cinematic 2.5D Graphics:** Shaded extruded building facades, animated skyline windows, reflective vehicle paint and glass, detailed wheels, and a subtle cinematic vignette deepen the existing Compose-rendered world. This is a stylized 2D game, not a full 3D AAA engine.
 - **15 Random & Core Structure Types:**
   - Core landmarks: `Skyscrapers`, `Apartments`, `Malls`, `Restaurants`, `Gas Stations`, `Village Houses`, `Farm Barns`, `Banks`, `Safehouses`
   - Procedural infinite additions: `Outpost Towers` (blinking beacons), `Aircraft Hangars`, `Cargo Warehouses`, `Coastal Lighthouses` (rotating beam), `Solar Arrays`, and `Ancient Ruin Arches`
